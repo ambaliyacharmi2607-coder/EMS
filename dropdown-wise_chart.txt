@@ -1,0 +1,112 @@
+
+
+<!--dropdownlistwise-->
+
+<?php
+// Ensure this file contains your DB connection
+
+$sql = "SELECT e.EmpName, 
+        (SELECT COUNT(*) FROM tbl_attendance a WHERE a.tbl_student_id = e.ID) AS attendance_count,
+        (SELECT COUNT(*) FROM tblleaves l WHERE l.empid = e.ID) AS leave_count,
+        (SELECT COUNT(*) FROM tblcomplaints c WHERE c.employeeId = e.ID) AS complaint_count,
+        (SELECT COUNT(*) FROM tbltask t WHERE t.AssignTaskto = e.ID) AS task_count
+        FROM tblemployee e";
+
+$stmt = $dbh->query($sql);
+$employees = [];
+$attendance = [];
+$leaves = [];
+$complaints = [];
+$tasks = [];
+
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) { 
+    $employees[] = $row['EmpName'];
+    $attendance[] = $row['attendance_count'];
+    $leaves[] = $row['leave_count'];
+    $complaints[] = $row['complaint_count'];
+    $tasks[] = $row['task_count'];
+}
+?>
+
+<!-- Include Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Dropdown for Selecting Report Type -->
+<label for="reportType"><b>Select Report Type:</b></label>
+<select id="reportType" onchange="updateChart()">
+    <option value="attendance">Attendance</option>
+    <option value="leaves">Leave</option>
+    <option value="complaints">Complaints</option>
+    <option value="tasks">Tasks Assigned</option>
+</select>
+
+<!-- Chart Container -->
+<div id="employeeChartContainer">
+    <canvas id="employeeChart"></canvas>
+</div>
+
+<script>
+    var ctx = document.getElementById('employeeChart').getContext('2d');
+    
+    // Data from PHP
+    var employees = <?php echo json_encode($employees); ?>;
+    var attendanceData = <?php echo json_encode($attendance); ?>;
+    var leaveData = <?php echo json_encode($leaves); ?>;
+    var complaintData = <?php echo json_encode($complaints); ?>;
+    var taskData = <?php echo json_encode($tasks); ?>;
+
+    // Initial dataset (Default: Attendance)
+    var currentDataset = attendanceData;
+    var currentLabel = "Attendance";
+    var currentColor = 'rgba(75, 192, 192, 0.6)';
+
+    // Create the Chart
+    var employeeChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: employees,
+            datasets: [{
+                label: currentLabel,
+                data: currentDataset,
+                backgroundColor: currentColor
+            }]
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1,
+                        callback: function(value) { return Number.isInteger(value) ? value : null; }
+                    }
+                }
+            }
+        }
+    });
+
+    // Function to update chart dynamically
+    function updateChart() {
+        var selectedType = document.getElementById('reportType').value;
+
+        if (selectedType === "attendance") {
+            employeeChart.data.datasets[0].data = attendanceData;
+            employeeChart.data.datasets[0].label = "Attendance";
+            employeeChart.data.datasets[0].backgroundColor = 'rgba(75, 192, 192, 0.6)';
+        } else if (selectedType === "leaves") {
+            employeeChart.data.datasets[0].data = leaveData;
+            employeeChart.data.datasets[0].label = "Leave";
+            employeeChart.data.datasets[0].backgroundColor = 'rgba(255, 99, 132, 0.6)';
+        } else if (selectedType === "complaints") {
+            employeeChart.data.datasets[0].data = complaintData;
+            employeeChart.data.datasets[0].label = "Complaints";
+            employeeChart.data.datasets[0].backgroundColor = 'rgba(255, 206, 86, 0.6)';
+        } else if (selectedType === "tasks") {
+            employeeChart.data.datasets[0].data = taskData;
+            employeeChart.data.datasets[0].label = "Tasks Assigned";
+            employeeChart.data.datasets[0].backgroundColor = 'rgba(54, 162, 235, 0.6)';
+        }
+
+        // Update the chart
+        employeeChart.update();
+    }
+</script>
